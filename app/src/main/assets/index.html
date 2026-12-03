@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2e2b">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
 <title>HotPages</title>
 <script defer src="https://hassanakhter079.github.io/After-Salah-Zikr/cloud-sync.js" data-app="hotpages"></script>
 <style>
@@ -737,6 +735,29 @@ ul#repos {
 .file-item {
   margin-top: 5px;
 }
+.file-item.search-hit > .file-row {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.filelist-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.files-mode-btn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+.files-mode-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 .file-cat-btn {
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -934,6 +955,23 @@ ul#repos {
   background: #fff;
   -webkit-overflow-scrolling: touch;
 }
+#frameError {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  gap: 10px;
+}
+#frameError h3 { margin: 0; font-size: 1.05rem; }
+#frameError p { margin: 0; font-size: 0.85rem; color: var(--muted); max-width: 340px; line-height: 1.45; }
+.frame-err-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
 
 /* Built-in HTML Code Editor */
 #editorPane {
@@ -980,6 +1018,8 @@ ul#repos {
   flex-shrink: 0;
 }
 .sym-btn:active { background: var(--accent); color: var(--on-accent); }
+.sym-btn:disabled { opacity: 0.38; pointer-events: none; }
+.sym-btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 .sym-sep {
   width: 1px;
   height: 20px;
@@ -991,6 +1031,7 @@ ul#repos {
 #findBar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 6px 10px;
   background: var(--ed-gutter);
@@ -1006,6 +1047,13 @@ ul#repos {
   background: var(--ed-bg);
   color: var(--ed-ink);
   font-size: 0.8rem;
+}
+#findCount {
+  font-size: 0.74rem;
+  color: var(--muted);
+  min-width: 42px;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .code-area {
@@ -1359,7 +1407,10 @@ dialog input {
         <div id="findBar" hidden>
           <input id="findIn" placeholder="Find text…">
           <input id="repIn" placeholder="Replace with…">
-          <button class="sym-btn" id="findNextBtn">Next</button>
+          <button class="sym-btn" id="findCaseBtn" title="Case-sensitive match">Aa</button>
+          <span id="findCount"></span>
+          <button class="sym-btn" id="findPrevBtn" title="Previous match">Prev</button>
+          <button class="sym-btn" id="findNextBtn" title="Next match">Next</button>
           <button class="sym-btn" id="repAllBtn">Replace All</button>
           <button class="sym-btn" id="closeFindBtn">×</button>
         </div>
@@ -1379,6 +1430,15 @@ dialog input {
         </div>
         <iframe id="frame" title="Page viewer"
           allow="fullscreen; clipboard-write; autoplay; geolocation"></iframe>
+        <div id="frameError" hidden>
+          <h3>Couldn't load this page</h3>
+          <p id="frameErrorDesc">Check your internet connection, open it in the editor, or launch in an external browser.</p>
+          <div class="frame-err-acts">
+            <button type="button" class="btn-primary" id="frameRetryBtn">Retry</button>
+            <button type="button" class="btn-outline" id="frameEditBtn">Edit / Local Draft</button>
+            <button type="button" class="btn-outline" id="frameExtBtn">Open in Browser ↗</button>
+          </div>
+        </div>
       </section>
 
       <!-- EMPTY STATE -->
@@ -1422,7 +1482,7 @@ dialog input {
   </p>
   <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between">
     <div>
-      <div style="font-weight:600;font-size:0.9rem">HotPages <span id="appVerBadge" style="color:var(--accent)">v1.0.8</span></div>
+      <div style="font-weight:600;font-size:0.9rem">HotPages <span id="appVerBadge" style="color:var(--accent)">v1.0.9</span></div>
       <div style="font-size:0.8rem;color:var(--muted)" id="updateStatusText">Checks GitHub for new APK updates</div>
     </div>
     <button type="button" id="checkUpdateBtn" style="font-size:0.85rem;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)">Check Updates</button>
@@ -1508,6 +1568,27 @@ dialog input {
   </div>
 </dialog>
 
+<!-- REUSABLE CONFIRM & PROMPT DIALOGS -->
+<dialog id="confirmDlg">
+  <h2 id="confirmTitle">Confirm</h2>
+  <p id="confirmMsg" class="hint" style="font-size:0.88rem;color:var(--ink)"></p>
+  <div class="acts">
+    <button type="button" id="confirmCancelBtn">Cancel</button>
+    <button type="button" id="confirmOkBtn" class="primary">Confirm</button>
+  </div>
+</dialog>
+
+<dialog id="promptDlg">
+  <h2 id="promptTitle">New File</h2>
+  <label id="promptLabel">File path
+    <input id="promptInput" autocapitalize="none" autocomplete="off" spellcheck="false">
+  </label>
+  <div class="acts">
+    <button type="button" id="promptCancelBtn">Cancel</button>
+    <button type="button" id="promptOkBtn" class="primary">Create</button>
+  </div>
+</dialog>
+
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1517,6 +1598,52 @@ const ls = {
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
+
+// Restore localStorage keys migrated once from legacy file:// origin before reading state
+(function restoreMigratedOriginData() {
+  if (window.Android && typeof window.Android.consumeMigrationData === 'function') {
+    try {
+      const raw = window.Android.consumeMigrationData();
+      if (raw && raw.length > 2) {
+        const dump = JSON.parse(raw);
+        for (const k in dump) {
+          if (Object.prototype.hasOwnProperty.call(dump, k) && ls.get(k) === null) {
+            ls.set(k, dump[k]);
+          }
+        }
+      }
+    } catch (e) {}
+  }
+})();
+
+function loadToken() {
+  const legacy = ls.get('ph_token') || '';
+  if (window.Android && typeof window.Android.getToken === 'function') {
+    let nativeTok = '';
+    try { nativeTok = window.Android.getToken() || ''; } catch (e) {}
+    if (!nativeTok && legacy) {
+      try {
+        window.Android.setToken(legacy);
+        nativeTok = legacy;
+      } catch (e) {}
+    }
+    // Remove PAT from localStorage so CloudSync never uploads it to a Gist
+    if (legacy) ls.del('ph_token');
+    return nativeTok || legacy;
+  }
+  return legacy;
+}
+
+function saveToken(t) {
+  const clean = (t || '').trim();
+  if (window.Android && typeof window.Android.setToken === 'function') {
+    try { window.Android.setToken(clean); } catch (e) {}
+    ls.del('ph_token');
+  } else {
+    ls.set('ph_token', clean);
+  }
+  return clean;
+}
 
 const THEMES = [
   { id: 'auto', name: 'System Auto', bg: '#131d1c', accent: '#0d746b', statusBar: '#0b2e2b' },
@@ -1530,7 +1657,7 @@ const THEMES = [
 ];
 
 let user = ls.get('ph_user') || 'hassanakhter079';
-let token = ls.get('ph_token') || '';
+let token = loadToken();
 let curTheme = ls.get('ph_theme') || 'auto';
 let sortMode = ls.get('ph_sort') || 'freq'; // 'freq' (Most Frequently Used) | 'recent' (Recently Updated)
 let repos = [];
@@ -1591,6 +1718,29 @@ function repoMatchesCategory(rName, targetCat) {
   return false;
 }
 
+function fileMatchesQuery(rName, filePath, q) {
+  if (!q) return false;
+  if (filePath.toLowerCase().includes(q)) return true;
+  const fm = catMeta[`file:${rName}/${filePath}`];
+  if (fm) {
+    if (fm.cat && fm.cat.toLowerCase().includes(q)) return true;
+    if (fm.note && fm.note.toLowerCase().includes(q)) return true;
+  }
+  return false;
+}
+
+function repoHasFileMatch(r, q) {
+  if (!q) return false;
+  const prefix = `file:${r.name}/`;
+  for (const k in catMeta) {
+    if (k.startsWith(prefix)) {
+      const fPath = k.slice(prefix.length);
+      if (fileMatchesQuery(r.name, fPath, q)) return true;
+    }
+  }
+  return false;
+}
+
 function repoMatchesQuery(r, q) {
   if (!q) return true;
   if (r.name.toLowerCase().includes(q)) return true;
@@ -1598,20 +1748,11 @@ function repoMatchesQuery(r, q) {
   const rMeta = getMeta('repo:' + r.name);
   if (rMeta.cat && rMeta.cat.toLowerCase().includes(q)) return true;
   if (rMeta.note && rMeta.note.toLowerCase().includes(q)) return true;
-  const prefix = `file:${r.name}/`;
-  for (const k in catMeta) {
-    if (k.startsWith(prefix)) {
-      const fm = catMeta[k];
-      if (fm) {
-        if (fm.cat && fm.cat.toLowerCase().includes(q)) return true;
-        if (fm.note && fm.note.toLowerCase().includes(q)) return true;
-      }
-    }
-  }
-  return false;
+  return repoHasFileMatch(r, q);
 }
 
 const expandedRepos = new Set();
+const repoShowAllFiles = new Set();
 let activeKey = '';
 let curUrl = '';
 let viewMode = 'view';
@@ -1621,8 +1762,19 @@ const ed = {
   path: 'index.html',
   sha: null,
   remoteCode: '',
-  dirty: false
+  dirty: false,
+  loadedKey: ''
 };
+
+window.addEventListener('cloud-sync-applied', () => {
+  try {
+    const savedCats = JSON.parse(ls.get('ph_cats'));
+    if (Array.isArray(savedCats) && savedCats.length) categories = savedCats;
+  } catch (e) {}
+  try { catMeta = JSON.parse(ls.get('ph_cat_meta') || '{}'); } catch (e) {}
+  try { usageMap = JSON.parse(ls.get('ph_usage') || '{}'); } catch (e) {}
+  if (typeof render === 'function') render();
+});
 
 try { repos = JSON.parse(ls.get('ph_repos') || '[]'); } catch (e) {}
 try { usageMap = JSON.parse(ls.get('ph_usage') || '{}'); } catch (e) { usageMap = {}; }
@@ -1678,9 +1830,24 @@ function recordRepoUse(rName) {
   if (!rName) return;
   const k = usageKey(rName);
   const cur = usageMap[k] || { count: 0, last: 0 };
-  usageMap[k] = { count: (cur.count || 0) + 1, last: Date.now() };
+  const nextCount = (cur.count || 0) + 1;
+  usageMap[k] = { count: nextCount, last: Date.now() };
   ls.set('ph_usage', JSON.stringify(usageMap));
-  render();
+  // Update frequency badge in-place to avoid rebuilding the repo list and collapsing scroll state
+  const cards = document.querySelectorAll('#repos .repo-card');
+  cards.forEach(card => {
+    if (card.dataset.key !== rName) return;
+    const badges = card.querySelector('.badges');
+    if (!badges) return;
+    let freqBadge = badges.querySelector('.badge.freq');
+    if (!freqBadge) {
+      freqBadge = el('span', { class: 'badge freq' });
+      const refNode = badges.children[1] || null;
+      badges.insertBefore(freqBadge, refNode);
+    }
+    freqBadge.textContent = `★ ${nextCount}x`;
+    freqBadge.title = `Opened ${nextCount} time(s)`;
+  });
 }
 
 function launchExternalBrowser(url, repoName) {
@@ -1704,9 +1871,12 @@ function b64DecodeUtf8(b64) {
 }
 function b64EncodeUtf8(str) {
   const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin);
+  const CHUNK = 0x8000;
+  const parts = [];
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK)));
+  }
+  return btoa(parts.join(''));
 }
 
 let toastTimer;
@@ -1948,8 +2118,70 @@ function renderManageCatList() {
   });
 }
 
-function deleteCategory(c) {
-  if (!confirm(`Delete category "${c}"? Items using this category will become uncategorized.`)) return;
+function showConfirm(title, message, okLabel = 'Confirm', danger = false) {
+  return new Promise(resolve => {
+    const dlg = $('#confirmDlg');
+    $('#confirmTitle').textContent = title || 'Confirm';
+    $('#confirmMsg').textContent = message || '';
+    const okBtn = $('#confirmOkBtn');
+    const cancelBtn = $('#confirmCancelBtn');
+    okBtn.textContent = okLabel;
+    okBtn.style.background = danger ? 'var(--err)' : '';
+    okBtn.style.borderColor = danger ? 'var(--err)' : '';
+    const done = (val) => {
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      dlg.oncancel = null;
+      if (dlg.open) dlg.close();
+      resolve(val);
+    };
+    okBtn.onclick = () => done(true);
+    cancelBtn.onclick = () => done(false);
+    dlg.oncancel = (e) => { e.preventDefault(); done(false); };
+    dlg.showModal();
+  });
+}
+
+function showPrompt(title, label, defaultVal = '', okLabel = 'OK') {
+  return new Promise(resolve => {
+    const dlg = $('#promptDlg');
+    $('#promptTitle').textContent = title || 'Input';
+    const inp = $('#promptInput');
+    const lbl = $('#promptLabel');
+    if (lbl.firstChild && lbl.firstChild.nodeType === 3) {
+      lbl.firstChild.textContent = label + '\n    ';
+    }
+    inp.value = defaultVal;
+    const okBtn = $('#promptOkBtn');
+    const cancelBtn = $('#promptCancelBtn');
+    okBtn.textContent = okLabel;
+    const done = (val) => {
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      inp.onkeydown = null;
+      dlg.oncancel = null;
+      if (dlg.open) dlg.close();
+      resolve(val);
+    };
+    okBtn.onclick = () => done(inp.value);
+    cancelBtn.onclick = () => done(null);
+    inp.onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); done(inp.value); }
+    };
+    dlg.oncancel = (e) => { e.preventDefault(); done(null); };
+    dlg.showModal();
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  });
+}
+
+async function deleteCategory(c) {
+  const ok = await showConfirm(
+    'Delete Category',
+    `Delete category "${c}"? Items using this category will become uncategorized.`,
+    'Delete',
+    true
+  );
+  if (!ok) return;
   categories = categories.filter(x => x !== c);
   if (!categories.length) categories = DEFAULT_CATS.slice();
   saveCategories();
@@ -2090,105 +2322,139 @@ function render() {
       }, cardMain, actions, box)
     );
 
-    if (expandedRepos.has(r.name)) {
-      toggleFiles(r, box);
+    if (expandedRepos.has(r.name) || (q && repoHasFileMatch(r, q))) {
+      toggleFiles(r, box, true);
     }
   });
 }
 
-async function toggleFiles(r, box) {
+const CODE_EXT_RE = /\.(html?|js|mjs|css|json|md|txt|svg|xml)$/i;
+
+function renderFileTreeBox(r, box, tree, forceOpen = false) {
+  const showAll = repoShowAllFiles.has(r.name);
+  const q = ($('#q').value || '').trim().toLowerCase();
+  const files = (tree || []).filter(x => {
+    if (x.type !== 'blob') return false;
+    return showAll ? CODE_EXT_RE.test(x.path) : /\.html?$/i.test(x.path);
+  });
+  box.textContent = '';
+
+  const toggleAllBtn = el('button', {
+    type: 'button',
+    class: 'files-mode-btn' + (showAll ? ' active' : ''),
+    title: 'Show HTML files only or all editable web files (.js, .css, .json, .md)',
+    onclick: () => {
+      if (repoShowAllFiles.has(r.name)) repoShowAllFiles.delete(r.name);
+      else repoShowAllFiles.add(r.name);
+      renderFileTreeBox(r, box, tree, true);
+    }
+  }, showAll ? 'HTML Only' : '+ All Files');
+
+  const head = el('div', { class: 'filelist-head' },
+    el('span', {}, `${files.length} ${showAll ? 'file' : 'HTML file'}${files.length === 1 ? '' : 's'}`),
+    el('div', { class: 'filelist-tools' },
+      toggleAllBtn,
+      el('button', {
+        class: 'new-file-btn',
+        onclick: () => promptNewFile(r)
+      }, '+ New File')
+    )
+  );
+  box.append(head);
+
+  if (!files.length) {
+    box.append(el('div', { style: 'padding:6px 4px;font-size:0.8rem;color:var(--muted)' }, 'No matching files yet. Click "+ New File" to create index.html.'));
+  }
+
+  files.forEach(x => {
+    const isHtml = /\.html?$/i.test(x.path);
+    const fUrl = siteBase(r) + x.path.split('/').map(encodeURIComponent).join('/');
+    const isDraft = !!ls.get(draftKey(r.name, x.path));
+    const fileKey = `file:${r.name}/${x.path}`;
+    const fMeta = getMeta(fileKey);
+    const isSearchHit = q && fileMatchesQuery(r.name, x.path, q);
+
+    const fileOpenBtn = el('button', {
+      class: 'file-open',
+      onclick: () => (r.pages && isHtml) ? openPage(r, x.path, fUrl, r.name + '/' + x.path) : openEditorForFile(r, x.path)
+    }, x.path + (isDraft ? ' (draft)' : ''));
+
+    const fileCatBtn = el('button', {
+      type: 'button',
+      class: 'file-cat-btn' + (fMeta.cat ? ' assigned' : ''),
+      title: fMeta.cat ? `Category: ${fMeta.cat}` : 'Assign Category & Personal Note',
+      onclick: (e) => {
+        e.stopPropagation();
+        openCatDlg(fileKey, `${r.name} / ${x.path}`, 'File');
+      }
+    }, fMeta.cat ? `🏷️ ${fMeta.cat}` : '🏷️');
+
+    const fileExtBtn = (r.pages && isHtml) ? el('button', {
+      class: 'file-ext-btn',
+      title: 'Open in external browser',
+      onclick: () => launchExternalBrowser(fUrl, r.name)
+    }, '↗') : '';
+
+    const fileEditBtn = el('button', {
+      class: 'file-edit-btn',
+      onclick: () => openEditorForFile(r, x.path)
+    }, 'Edit </>');
+
+    const row = el('div', { class: 'file-row' },
+      fileOpenBtn,
+      fileCatBtn,
+      fileExtBtn,
+      fileEditBtn
+    );
+
+    const itemChildren = [row];
+    if (fMeta.note) {
+      const noteEl = el('div', {
+        class: 'file-note-box',
+        title: 'Click to edit personal note',
+        onclick: (e) => {
+          e.stopPropagation();
+          openCatDlg(fileKey, `${r.name} / ${x.path}`, 'File');
+        }
+      }, el('span', { class: 'note-icon' }, '📝'), el('span', { class: 'note-text' }, fMeta.note));
+      itemChildren.push(noteEl);
+    }
+
+    box.append(el('div', { class: 'file-item' + (isSearchHit ? ' search-hit' : '') }, ...itemChildren));
+  });
+  box.dataset.loaded = '1';
+  if (forceOpen || !box.hidden) expandedRepos.add(r.name);
+}
+
+async function toggleFiles(r, box, forceOpen = false) {
   if (box.dataset.loaded) {
-    box.hidden = !box.hidden;
+    box.hidden = forceOpen ? false : !box.hidden;
     if (box.hidden) expandedRepos.delete(r.name);
     else expandedRepos.add(r.name);
     return;
   }
   box.hidden = false;
-  box.textContent = 'Scanning repository for HTML files…';
+  box.textContent = 'Scanning repository files…';
   try {
     const t = await api(`/repos/${encodeURIComponent(user)}/${encodeURIComponent(r.name)}/git/trees/${encodeURIComponent(r.branch)}?recursive=1`);
-    const hs = (t.tree || []).filter(x => x.type === 'blob' && /\.html?$/i.test(x.path));
-    box.textContent = '';
-
-    const head = el('div', { class: 'filelist-head' },
-      el('span', {}, `${hs.length} HTML file${hs.length === 1 ? '' : 's'}`),
-      el('button', {
-        class: 'new-file-btn',
-        onclick: () => promptNewFile(r)
-      }, '+ New HTML')
-    );
-    box.append(head);
-
-    if (!hs.length) {
-      box.append(el('div', { style: 'padding:6px 4px;font-size:0.8rem;color:var(--muted)' }, 'No .html files yet. Click "+ New HTML" to create index.html.'));
-    }
-
-    hs.forEach(x => {
-      const fUrl = siteBase(r) + x.path.split('/').map(encodeURIComponent).join('/');
-      const isDraft = !!ls.get(draftKey(r.name, x.path));
-      const fileKey = `file:${r.name}/${x.path}`;
-      const fMeta = getMeta(fileKey);
-
-      const fileOpenBtn = el('button', {
-        class: 'file-open',
-        onclick: () => r.pages ? openPage(r, x.path, fUrl, r.name + '/' + x.path) : openEditorForFile(r, x.path)
-      }, x.path + (isDraft ? ' (draft)' : ''));
-
-      const fileCatBtn = el('button', {
-        type: 'button',
-        class: 'file-cat-btn' + (fMeta.cat ? ' assigned' : ''),
-        title: fMeta.cat ? `Category: ${fMeta.cat}` : 'Assign Category & Personal Note',
-        onclick: (e) => {
-          e.stopPropagation();
-          openCatDlg(fileKey, `${r.name} / ${x.path}`, 'HTML File');
-        }
-      }, fMeta.cat ? `🏷️ ${fMeta.cat}` : '🏷️');
-
-      const fileExtBtn = r.pages ? el('button', {
-        class: 'file-ext-btn',
-        title: 'Open in external browser',
-        onclick: () => launchExternalBrowser(fUrl, r.name)
-      }, '↗') : '';
-
-      const fileEditBtn = el('button', {
-        class: 'file-edit-btn',
-        onclick: () => openEditorForFile(r, x.path)
-      }, 'Edit </>');
-
-      const row = el('div', { class: 'file-row' },
-        fileOpenBtn,
-        fileCatBtn,
-        fileExtBtn,
-        fileEditBtn
-      );
-
-      const itemChildren = [row];
-      if (fMeta.note) {
-        const noteEl = el('div', {
-          class: 'file-note-box',
-          title: 'Click to edit personal note',
-          onclick: (e) => {
-            e.stopPropagation();
-            openCatDlg(fileKey, `${r.name} / ${x.path}`, 'HTML File');
-          }
-        }, el('span', { class: 'note-icon' }, '📝'), el('span', { class: 'note-text' }, fMeta.note));
-        itemChildren.push(noteEl);
-      }
-
-      box.append(el('div', { class: 'file-item' }, ...itemChildren));
-    });
-    box.dataset.loaded = '1';
-    expandedRepos.add(r.name);
+    box._treeCache = t.tree || [];
+    renderFileTreeBox(r, box, box._treeCache, true);
   } catch (e) {
     box.textContent = e.message;
   }
 }
 
-function promptNewFile(r) {
-  const name = prompt('Enter new HTML file path (e.g. index.html or about.html):', 'index.html');
+async function promptNewFile(r) {
+  const name = await showPrompt(
+    'Create New File',
+    'Enter file path (e.g. index.html, style.css, or app.js):',
+    'index.html',
+    'Open Editor'
+  );
   if (!name) return;
   let clean = name.trim().replace(/^\/+/, '');
-  if (!/\.html?$/i.test(clean)) clean += '.html';
+  if (!clean) return;
+  if (!/\.[a-z0-9]+$/i.test(clean)) clean += '.html';
   openEditorForFile(r, clean, true);
 }
 
@@ -2209,8 +2475,40 @@ function enterWorkspace() {
 }
 
 let frameLoadTimer = null;
+
+function hideFrameError() {
+  const errBox = $('#frameError');
+  if (errBox) errBox.hidden = true;
+}
+
+function showFrameError(desc) {
+  const loader = $('#frameLoader');
+  if (loader) loader.hidden = true;
+  clearTimeout(frameLoadTimer);
+  const errBox = $('#frameError');
+  const descEl = $('#frameErrorDesc');
+  if (descEl) {
+    descEl.textContent = desc
+      ? `${desc}. Check your internet connection, edit locally, or open in an external browser.`
+      : 'Check your internet connection, open it in the editor, or launch in an external browser.';
+  }
+  if (errBox) errBox.hidden = false;
+}
+
+function normalizePageUrl(u) {
+  return (u || '').split('#')[0].split('?')[0].replace(/\/index\.html$/i, '/');
+}
+
+window.phOnFrameError = (errUrl, desc) => {
+  if (viewMode !== 'view' || !curUrl) return;
+  if (normalizePageUrl(errUrl) === normalizePageUrl(curUrl)) {
+    showFrameError(desc);
+  }
+};
+
 function loadFrameUrl(url) {
   if (!url) return;
+  hideFrameError();
   const f = $('#frame');
   const loader = $('#frameLoader');
   if (loader) loader.hidden = false;
@@ -2243,19 +2541,85 @@ function setWorkspaceMode(mode) {
   $('#extBtn').hidden = !curUrl;
 
   if (mode === 'preview' || mode === 'split') {
+    hideFrameError();
     renderInstantPreview();
   } else if (mode === 'view') {
     $('#previewBanner').hidden = true;
+    hideFrameError();
     const f = $('#frame');
-    if (curUrl && f.getAttribute('src') !== curUrl && !f.hasAttribute('srcdoc')) {
+    if (curUrl && (f.hasAttribute('srcdoc') || f.getAttribute('src') !== curUrl)) {
       loadFrameUrl(curUrl);
     }
   }
 }
 
+let draftSaveTimer = null;
+let lastLineCount = 0;
+let undoStack = [];
+let redoStack = [];
+let undoDebounceTimer = null;
+const MAX_UNDO_STEPS = 60;
+
+function updateUndoRedoBtns() {
+  const uBtn = $('#edUndo');
+  const rBtn = $('#edRedo');
+  if (uBtn) uBtn.disabled = undoStack.length <= 1;
+  if (rBtn) rBtn.disabled = redoStack.length === 0;
+}
+
+function initUndoHistory(initialVal) {
+  clearTimeout(undoDebounceTimer);
+  undoStack = [{ v: initialVal || '', s: 0, e: 0 }];
+  redoStack = [];
+  updateUndoRedoBtns();
+}
+
+function pushUndoSnapshot(val, s, e) {
+  const top = undoStack[undoStack.length - 1];
+  if (top && top.v === val) return;
+  undoStack.push({ v: val, s: s ?? 0, e: e ?? 0 });
+  if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+  redoStack = [];
+  updateUndoRedoBtns();
+}
+
+function flushPendingDraft() {
+  if (!draftSaveTimer) return;
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = null;
+  if (ed.repo && ed.dirty) {
+    ls.set(draftKey(ed.repo.name, ed.path), $('#codeInput').value);
+  }
+}
+
+function resetEditorState() {
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = null;
+  clearTimeout(undoDebounceTimer);
+  undoDebounceTimer = null;
+  ed.sha = null;
+  ed.remoteCode = '';
+  ed.dirty = false;
+  ed.loadedKey = '';
+  const input = $('#codeInput');
+  if (input) input.value = '';
+  undoStack = [];
+  redoStack = [];
+  updateUndoRedoBtns();
+  updateLineNumbers();
+  const lbl = $('#edStatusLabel');
+  if (lbl) lbl.textContent = 'Ready';
+}
+
 function openPage(repoObj, filePath, url, title) {
+  const nextPath = filePath || 'index.html';
+  const targetKey = `${repoObj.name}/${nextPath}`;
+  if (ed.loadedKey !== targetKey) {
+    flushPendingDraft();
+    resetEditorState();
+  }
   ed.repo = repoObj;
-  ed.path = filePath || 'index.html';
+  ed.path = nextPath;
   curUrl = url;
 
   recordRepoUse(repoObj.name);
@@ -2296,10 +2660,15 @@ function starterHtmlTemplate(repoName, filePath) {
 `;
 }
 
-async function openEditorForFile(repoObj, filePath, forceNew = false) {
+async function openEditorForFile(repoObj, filePath, forceNew = false, preferredMode = null) {
+  flushPendingDraft();
+  resetEditorState();
+
   ed.repo = repoObj;
   ed.path = filePath || 'index.html';
   ed.sha = null;
+  const targetKey = `${repoObj.name}/${ed.path}`;
+  ed.loadedKey = targetKey;
   curUrl = repoObj.pages
     ? siteBase(repoObj) + (ed.path === 'index.html' ? '' : ed.path.split('/').map(encodeURIComponent).join('/'))
     : `https://github.com/${encodeURIComponent(user)}/${encodeURIComponent(repoObj.name)}/blob/${encodeURIComponent(repoObj.branch)}/${ed.path}`;
@@ -2311,11 +2680,11 @@ async function openEditorForFile(repoObj, filePath, forceNew = false) {
   $('#vt').textContent = `${repoObj.name}/${ed.path}`;
   $('#vsub').textContent = `Branch: ${repoObj.branch}`;
 
-  setWorkspaceMode(wide() ? 'split' : 'edit');
+  setWorkspaceMode(preferredMode || (wide() ? 'split' : 'edit'));
 
   const input = $('#codeInput');
   input.value = '';
-  input.placeholder = 'Fetching HTML from GitHub…';
+  input.placeholder = 'Fetching file from GitHub…';
   $('#edFileLabel').textContent = `${repoObj.name} / ${ed.path} (${repoObj.branch})`;
   $('#edStatusLabel').textContent = 'Loading…';
   updateLineNumbers();
@@ -2331,7 +2700,18 @@ async function openEditorForFile(repoObj, filePath, forceNew = false) {
     }
     const data = await api(apiPath);
     ed.sha = data.sha || null;
-    ed.remoteCode = data.content ? b64DecodeUtf8(data.content) : '';
+    if (data.content) {
+      ed.remoteCode = b64DecodeUtf8(data.content);
+    } else if (data.sha) {
+      // GitHub Contents API omits `content` for files >1 MB; fetch via Git Blobs API (up to 100 MB)
+      $('#edStatusLabel').textContent = 'Loading large file…';
+      const blob = await api(`/repos/${encodeURIComponent(user)}/${encodeURIComponent(repoObj.name)}/git/blobs/${encodeURIComponent(data.sha)}`, { timeout: 30000 });
+      ed.remoteCode = blob.content ? b64DecodeUtf8(blob.content) : '';
+    } else {
+      ed.remoteCode = '';
+    }
+
+    if (ed.loadedKey !== targetKey) return;
 
     if (savedDraft !== null && savedDraft !== ed.remoteCode) {
       input.value = savedDraft;
@@ -2344,12 +2724,13 @@ async function openEditorForFile(repoObj, filePath, forceNew = false) {
       $('#edStatusLabel').textContent = 'Synced with GitHub';
     }
   } catch (e) {
+    if (ed.loadedKey !== targetKey) return;
     if (e.status === 404) {
       ed.sha = null;
       ed.remoteCode = '';
       input.value = savedDraft !== null ? savedDraft : starterHtmlTemplate(repoObj.name, ed.path);
       ed.dirty = true;
-      $('#edStatusLabel').textContent = 'New HTML file (uncommitted)';
+      $('#edStatusLabel').textContent = 'New file (uncommitted)';
     } else {
       input.value = savedDraft !== null ? savedDraft : starterHtmlTemplate(repoObj.name, ed.path);
       ed.dirty = true;
@@ -2358,6 +2739,7 @@ async function openEditorForFile(repoObj, filePath, forceNew = false) {
     }
   }
 
+  initUndoHistory(input.value);
   updateLineNumbers();
   if (viewMode === 'split' || viewMode === 'preview') {
     renderInstantPreview();
@@ -2431,23 +2813,32 @@ function renderInstantPreview() {
   f.srcdoc = html;
 }
 
-let draftSaveTimer = null;
-let lastLineCount = 0;
-
 function updateLineNumbers() {
   const code = $('#codeInput').value;
-  const count = (code.match(/\n/g) || []).length + 1;
+  let count = 1;
+  for (let i = 0; i < code.length; i++) {
+    if (code.charCodeAt(i) === 10) count++;
+  }
   if (count === lastLineCount) return;
   lastLineCount = count;
-  let out = '';
-  for (let i = 1; i <= count; i++) out += i + '\n';
-  $('#lineNums').textContent = out;
+  const lines = new Array(count);
+  for (let i = 0; i < count; i++) lines[i] = i + 1;
+  $('#lineNums').textContent = lines.join('\n') + '\n';
 }
 
-function onCodeEdited() {
+function applyCodeEditState(recordUndoImmediate = false) {
   updateLineNumbers();
-  if (!ed.repo) return;
   const val = $('#codeInput').value;
+  if (recordUndoImmediate) {
+    clearTimeout(undoDebounceTimer);
+    pushUndoSnapshot(val, codeInput.selectionStart, codeInput.selectionEnd);
+  } else {
+    clearTimeout(undoDebounceTimer);
+    undoDebounceTimer = setTimeout(() => {
+      pushUndoSnapshot($('#codeInput').value, codeInput.selectionStart, codeInput.selectionEnd);
+    }, 350);
+  }
+  if (!ed.repo) return;
   ed.dirty = val !== ed.remoteCode;
   if (ed.dirty) {
     $('#edStatusLabel').textContent = 'Draft (saving…) ●';
@@ -2465,6 +2856,13 @@ function onCodeEdited() {
     clearTimeout(onCodeEdited.t);
     onCodeEdited.t = setTimeout(renderInstantPreview, 350);
   }
+  if (!$('#findBar').hidden && $('#findIn').value) {
+    updateFindCount();
+  }
+}
+
+function onCodeEdited() {
+  applyCodeEditState(false);
 }
 
 const codeInput = $('#codeInput');
@@ -2487,18 +2885,62 @@ codeInput.addEventListener('keydown', e => {
       e.preventDefault();
       insertAtCursor('\n' + indent);
     }
+  } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    performUndo();
+  } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+    e.preventDefault();
+    performRedo();
   }
 });
 
 function insertAtCursor(text, cursorOffset = 0) {
   codeInput.focus();
+  pushUndoSnapshot(codeInput.value, codeInput.selectionStart, codeInput.selectionEnd);
   const start = codeInput.selectionStart;
   const end = codeInput.selectionEnd;
-  const val = codeInput.value;
-  codeInput.value = val.slice(0, start) + text + val.slice(end);
+  if (typeof codeInput.setRangeText === 'function') {
+    codeInput.setRangeText(text, start, end, 'end');
+  } else {
+    const val = codeInput.value;
+    codeInput.value = val.slice(0, start) + text + val.slice(end);
+  }
   const newPos = start + text.length + cursorOffset;
   codeInput.setSelectionRange(newPos, newPos);
-  onCodeEdited();
+  applyCodeEditState(true);
+}
+
+function performUndo() {
+  clearTimeout(undoDebounceTimer);
+  const curVal = codeInput.value;
+  if (undoStack.length && undoStack[undoStack.length - 1].v !== curVal) {
+    pushUndoSnapshot(curVal, codeInput.selectionStart, codeInput.selectionEnd);
+  }
+  if (undoStack.length <= 1) return;
+  const current = undoStack.pop();
+  redoStack.push(current);
+  const prev = undoStack[undoStack.length - 1];
+  codeInput.focus();
+  codeInput.value = prev.v;
+  codeInput.setSelectionRange(prev.s, prev.e);
+  scrollCursorIntoView(prev.s);
+  updateUndoRedoBtns();
+  applyCodeEditState(false);
+  clearTimeout(undoDebounceTimer);
+}
+
+function performRedo() {
+  clearTimeout(undoDebounceTimer);
+  if (!redoStack.length) return;
+  const next = redoStack.pop();
+  undoStack.push(next);
+  codeInput.focus();
+  codeInput.value = next.v;
+  codeInput.setSelectionRange(next.s, next.e);
+  scrollCursorIntoView(next.s);
+  updateUndoRedoBtns();
+  applyCodeEditState(false);
+  clearTimeout(undoDebounceTimer);
 }
 
 document.querySelectorAll('.sym-btn[data-ins]').forEach(btn => {
@@ -2508,8 +2950,8 @@ document.querySelectorAll('.sym-btn[data-snippet]').forEach(btn => {
   btn.onclick = () => insertAtCursor('<div></div>', -6);
 });
 
-$('#edUndo').onclick = () => { codeInput.focus(); document.execCommand('undo'); onCodeEdited(); };
-$('#edRedo').onclick = () => { codeInput.focus(); document.execCommand('redo'); onCodeEdited(); };
+$('#edUndo').onclick = performUndo;
+$('#edRedo').onclick = performRedo;
 $('#edWrapBtn').onclick = () => {
   codeInput.classList.toggle('wrap');
   toast(codeInput.classList.contains('wrap') ? 'Word wrap enabled' : 'Word wrap off');
@@ -2517,19 +2959,27 @@ $('#edWrapBtn').onclick = () => {
 $('#edCopyBtn').onclick = async () => {
   try {
     await navigator.clipboard.writeText(codeInput.value);
-    toast('HTML copied to clipboard');
+    toast('Copied to clipboard');
   } catch (e) {
     codeInput.select();
     document.execCommand('copy');
-    toast('HTML copied');
+    toast('Copied');
   }
 };
-$('#edResetBtn').onclick = () => {
+$('#edResetBtn').onclick = async () => {
   if (!ed.repo) return;
-  if (!confirm('Discard local draft and revert to the GitHub version?')) return;
+  const ok = await showConfirm(
+    'Revert Draft',
+    'Discard local draft and revert to the GitHub version?',
+    'Discard Draft',
+    true
+  );
+  if (!ok) return;
+  clearTimeout(draftSaveTimer);
   ls.del(draftKey(ed.repo.name, ed.path));
   codeInput.value = ed.remoteCode;
   ed.dirty = false;
+  pushUndoSnapshot(ed.remoteCode, 0, 0);
   updateLineNumbers();
   $('#edStatusLabel').textContent = 'Reverted to GitHub version';
   if (viewMode === 'split' || viewMode === 'preview') renderInstantPreview();
@@ -2537,34 +2987,117 @@ $('#edResetBtn').onclick = () => {
   toast('Local draft discarded');
 };
 
+let findCaseSensitive = false;
+
+function scrollCursorIntoView(idx) {
+  const before = codeInput.value.slice(0, idx);
+  let line = 0;
+  for (let i = 0; i < before.length; i++) {
+    if (before.charCodeAt(i) === 10) line++;
+  }
+  const cs = getComputedStyle(codeInput);
+  const lineH = parseFloat(cs.lineHeight) || 21;
+  const targetY = Math.max(0, line * lineH - codeInput.clientHeight * 0.35);
+  codeInput.scrollTop = targetY;
+  $('#lineNums').scrollTop = targetY;
+}
+
+function getFindMatches() {
+  const needle = $('#findIn').value;
+  if (!needle) return [];
+  const hay = findCaseSensitive ? codeInput.value : codeInput.value.toLowerCase();
+  const n = findCaseSensitive ? needle : needle.toLowerCase();
+  const hits = [];
+  let pos = 0;
+  while ((pos = hay.indexOf(n, pos)) !== -1) {
+    hits.push(pos);
+    pos += Math.max(1, n.length);
+  }
+  return hits;
+}
+
+function updateFindCount(activeStart = -1) {
+  const elCount = $('#findCount');
+  if (!elCount) return;
+  const needle = $('#findIn').value;
+  if (!needle) { elCount.textContent = ''; return; }
+  const hits = getFindMatches();
+  if (!hits.length) { elCount.textContent = '0'; return; }
+  if (activeStart >= 0) {
+    const idx = hits.indexOf(activeStart);
+    if (idx !== -1) {
+      elCount.textContent = `${idx + 1}/${hits.length}`;
+      return;
+    }
+  }
+  elCount.textContent = `${hits.length}`;
+}
+
+function jumpToFind(dir) {
+  const needle = $('#findIn').value;
+  if (!needle) return;
+  const hits = getFindMatches();
+  if (!hits.length) {
+    updateFindCount();
+    toast('Text not found');
+    return;
+  }
+  const curPos = dir > 0 ? codeInput.selectionEnd : Math.max(0, codeInput.selectionStart - 1);
+  let matchIdx = -1;
+  if (dir > 0) {
+    matchIdx = hits.find(p => p >= curPos);
+    if (matchIdx === undefined) matchIdx = hits[0];
+  } else {
+    for (let i = hits.length - 1; i >= 0; i--) {
+      if (hits[i] <= curPos) { matchIdx = hits[i]; break; }
+    }
+    if (matchIdx === -1) matchIdx = hits[hits.length - 1];
+  }
+  codeInput.focus();
+  codeInput.setSelectionRange(matchIdx, matchIdx + needle.length);
+  scrollCursorIntoView(matchIdx);
+  updateFindCount(matchIdx);
+}
+
 $('#edFindBtn').onclick = () => {
   const fb = $('#findBar');
   fb.hidden = !fb.hidden;
-  if (!fb.hidden) $('#findIn').focus();
-};
-$('#closeFindBtn').onclick = () => { $('#findBar').hidden = true; };
-$('#findNextBtn').onclick = () => {
-  const needle = $('#findIn').value;
-  if (!needle) return;
-  const hay = codeInput.value;
-  let idx = hay.indexOf(needle, codeInput.selectionEnd);
-  if (idx === -1) idx = hay.indexOf(needle, 0);
-  if (idx !== -1) {
-    codeInput.focus();
-    codeInput.setSelectionRange(idx, idx + needle.length);
-  } else {
-    toast('Text not found');
+  if (!fb.hidden) {
+    $('#findIn').focus();
+    updateFindCount();
   }
 };
+$('#closeFindBtn').onclick = () => { $('#findBar').hidden = true; };
+$('#findCaseBtn').onclick = () => {
+  findCaseSensitive = !findCaseSensitive;
+  $('#findCaseBtn').classList.toggle('active', findCaseSensitive);
+  updateFindCount();
+};
+$('#findIn').addEventListener('input', () => updateFindCount());
+$('#findIn').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); jumpToFind(e.shiftKey ? -1 : 1); }
+});
+$('#findPrevBtn').onclick = () => jumpToFind(-1);
+$('#findNextBtn').onclick = () => jumpToFind(1);
 $('#repAllBtn').onclick = () => {
   const needle = $('#findIn').value;
   if (!needle) return;
   const rep = $('#repIn').value;
-  const parts = codeInput.value.split(needle);
-  if (parts.length <= 1) { toast('No matches found'); return; }
-  codeInput.value = parts.join(rep);
-  onCodeEdited();
-  toast(`Replaced ${parts.length - 1} occurrence(s)`);
+  const hits = getFindMatches();
+  if (!hits.length) { toast('No matches found'); return; }
+  pushUndoSnapshot(codeInput.value, codeInput.selectionStart, codeInput.selectionEnd);
+  const src = codeInput.value;
+  let out = '';
+  let last = 0;
+  for (let i = 0; i < hits.length; i++) {
+    out += src.slice(last, hits[i]) + rep;
+    last = hits[i] + needle.length;
+  }
+  out += src.slice(last);
+  codeInput.value = out;
+  applyCodeEditState(true);
+  updateFindCount();
+  toast(`Replaced ${hits.length} occurrence(s)`);
 };
 
 $('#modeView').onclick = () => {
@@ -2572,20 +3105,39 @@ $('#modeView').onclick = () => {
   setWorkspaceMode('view');
 };
 $('#modeEdit').onclick = () => {
-  if (ed.repo && !codeInput.value && !ed.dirty) {
-    openEditorForFile(ed.repo, ed.path || 'index.html');
+  const targetKey = ed.repo ? `${ed.repo.name}/${ed.path || 'index.html'}` : '';
+  if (ed.repo && ed.loadedKey !== targetKey) {
+    openEditorForFile(ed.repo, ed.path || 'index.html', false, 'edit');
   } else {
     setWorkspaceMode('edit');
   }
 };
-$('#modePreview').onclick = () => setWorkspaceMode('preview');
+$('#modePreview').onclick = () => {
+  const targetKey = ed.repo ? `${ed.repo.name}/${ed.path || 'index.html'}` : '';
+  if (ed.repo && ed.loadedKey !== targetKey) {
+    openEditorForFile(ed.repo, ed.path || 'index.html', false, 'preview');
+  } else {
+    setWorkspaceMode('preview');
+  }
+};
 $('#modeSplit').onclick = () => {
-  if (ed.repo && !codeInput.value && !ed.dirty) {
-    openEditorForFile(ed.repo, ed.path || 'index.html');
+  const targetKey = ed.repo ? `${ed.repo.name}/${ed.path || 'index.html'}` : '';
+  if (ed.repo && ed.loadedKey !== targetKey) {
+    openEditorForFile(ed.repo, ed.path || 'index.html', false, 'split');
   } else {
     setWorkspaceMode('split');
   }
 };
+
+$('#frameRetryBtn').onclick = () => {
+  if (curUrl) loadFrameUrl(curUrl);
+};
+$('#frameEditBtn').onclick = () => {
+  if (ed.repo) {
+    openEditorForFile(ed.repo, ed.path || 'index.html', false, 'edit');
+  }
+};
+$('#frameExtBtn').onclick = () => launchExternalBrowser(curUrl, ed.repo ? ed.repo.name : '');
 
 $('#extBtn').onclick = () => launchExternalBrowser(curUrl, ed.repo ? ed.repo.name : '');
 
@@ -2607,7 +3159,11 @@ $('#saveDraftOnly').onclick = () => {
   if (!ed.repo) return;
   const newPath = $('#commitPath').value.trim().replace(/^\/+/, '') || 'index.html';
   ed.path = newPath;
+  ed.loadedKey = `${ed.repo.name}/${ed.path}`;
+  ed.dirty = codeInput.value !== ed.remoteCode;
   ls.set(draftKey(ed.repo.name, ed.path), codeInput.value);
+  $('#edFileLabel').textContent = `${ed.repo.name} / ${ed.path} (${ed.repo.branch})`;
+  $('#edStatusLabel').textContent = 'Draft saved locally ●';
   $('#commitDlg').close();
   render();
   toast('Saved local draft for ' + ed.path);
@@ -2657,6 +3213,7 @@ $('#pushCommitBtn').onclick = async () => {
 
     ls.del(draftKey(ed.repo.name, ed.path));
     ed.path = targetPath;
+    ed.loadedKey = `${ed.repo.name}/${ed.path}`;
     ed.sha = res.content && res.content.sha ? res.content.sha : shaToUse;
     ed.remoteCode = codeInput.value;
     ed.dirty = false;
@@ -2680,7 +3237,10 @@ $('#pushCommitBtn').onclick = async () => {
 };
 
 function hideViewer() {
+  const hadDirty = ed.dirty;
+  flushPendingDraft();
   document.body.classList.remove('viewing');
+  hideFrameError();
   const f = $('#frame');
   if (f) {
     f.removeAttribute('srcdoc');
@@ -2689,6 +3249,11 @@ function hideViewer() {
   const loader = $('#frameLoader');
   if (loader) loader.hidden = true;
   clearTimeout(frameLoadTimer);
+  ed.repo = null;
+  curUrl = '';
+  resetEditorState();
+
+  if (hadDirty) render();
 
   if (wide()) {
     $('#empty').hidden = false;
@@ -2720,8 +3285,9 @@ $('#themeBtn').onclick = () => {
   $('#themeDlg').showModal();
 };
 $('#closeThemeBtn').onclick = () => $('#themeDlg').close();
-$('#resetFreqBtn').onclick = () => {
-  if (!confirm('Reset all repository usage counts?')) return;
+$('#resetFreqBtn').onclick = async () => {
+  const ok = await showConfirm('Reset Usage Stats', 'Reset all repository usage counts?', 'Reset', true);
+  if (!ok) return;
   usageMap = {};
   ls.set('ph_usage', '{}');
   render();
@@ -2749,9 +3315,8 @@ $('#save').onclick = () => {
     ls.set('ph_repos', '[]');
   }
   user = u;
-  token = $('#t').value.trim();
+  token = saveToken($('#t').value);
   ls.set('ph_user', user);
-  ls.set('ph_token', token);
   $('#setup').close();
   load(true);
 };
@@ -2854,29 +3419,21 @@ $('#manageCatsDoneBtn').onclick = () => {
 };
 
 window.phBack = () => {
-  const mDlg = $('#manageCatsDlg');
-  if (mDlg && mDlg.open) { mDlg.close(); return true; }
-  const catDlg = $('#catDlg');
-  if (catDlg && catDlg.open) { catDlg.close(); return true; }
-  const tDlg = $('#themeDlg');
-  if (tDlg && tDlg.open) { tDlg.close(); return true; }
-  const uDlg = $('#updateDlg');
-  if (uDlg && uDlg.open) { uDlg.close(); return true; }
-  const cDlg = $('#commitDlg');
-  if (cDlg && cDlg.open) { cDlg.close(); return true; }
-  const sDlg = $('#setup');
-  if (sDlg && sDlg.open) { sDlg.close(); return true; }
+  const modalIds = ['#promptDlg', '#confirmDlg', '#manageCatsDlg', '#catDlg', '#themeDlg', '#updateDlg', '#commitDlg', '#setup'];
+  for (const id of modalIds) {
+    const dlg = $(id);
+    if (dlg && dlg.open) {
+      if (dlg.oncancel) dlg.dispatchEvent(new Event('cancel'));
+      else dlg.close();
+      return true;
+    }
+  }
   if (document.body.classList.contains('viewing')) {
     closeViewer();
     return true;
   }
   return false;
 };
-
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
-
 
 const frameEl = $('#frame');
 if (frameEl) {
@@ -2889,12 +3446,12 @@ if (frameEl) {
     const loader = $('#frameLoader');
     if (loader) loader.hidden = true;
     clearTimeout(frameLoadTimer);
-    toast('Could not load page in app. Try opening in external browser.');
+    showFrameError('Could not load page in app');
   });
 }
 
 // --- AUTO-UPDATE LOGIC ---
-const APP_VERSION = 'v1.0.8';
+const APP_VERSION = 'v1.0.9';
 const UPDATE_REPO = 'hassanakhter079/HotPages';
 
 function escText(s) {
@@ -2914,6 +3471,10 @@ function isNewerVersion(latest, current) {
 }
 
 async function checkAppUpdate(interactive = false) {
+  if (!interactive) {
+    const lastCheck = Number(ls.get('ph_upd_last') || 0);
+    if (Date.now() - lastCheck < 43200000) return; // Throttle background check to 12 hours
+  }
   const statusEl = $('#updateStatusText');
   if (statusEl) statusEl.textContent = 'Checking updates...';
   try {
@@ -2921,10 +3482,11 @@ async function checkAppUpdate(interactive = false) {
       headers: { 'Accept': 'application/vnd.github.v3+json' }
     });
     if (!res.ok) {
-      if (interactive) alert('Could not reach GitHub Releases.');
+      if (interactive) toast('Could not reach GitHub Releases.');
       if (statusEl) statusEl.textContent = 'Check failed';
       return;
     }
+    ls.set('ph_upd_last', String(Date.now()));
     const data = await res.json();
     const latestTag = data.tag_name;
     if (latestTag && isNewerVersion(latestTag, APP_VERSION)) {
@@ -2945,10 +3507,10 @@ async function checkAppUpdate(interactive = false) {
       $('#updateDlg').showModal();
     } else {
       if (statusEl) statusEl.textContent = `Up to date (${APP_VERSION})`;
-      if (interactive) alert(`HotPages is up to date (${APP_VERSION})!`);
+      if (interactive) toast(`HotPages is up to date (${APP_VERSION})`);
     }
   } catch (e) {
-    if (interactive) alert('Error checking updates: ' + e.message);
+    if (interactive) toast('Error checking updates: ' + e.message);
     if (statusEl) statusEl.textContent = 'Offline / check failed';
   }
 }
